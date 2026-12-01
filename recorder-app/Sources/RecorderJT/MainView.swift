@@ -183,6 +183,7 @@ struct MainView: View {
         VStack(spacing: 0) {
             Header(model: model, filter: $filter, showFilters: showLibrary)
             Rectangle().fill(T.line).frame(height: 1)
+            UpdateBanner(model: model)
             HStack(spacing: 0) {
                 NavRail(current: showLibrary ? .library : .home, go: { section = $0 }, openSettings: { showSetup = true })
                 Rectangle().fill(T.line).frame(width: 1)

@@ -211,7 +211,7 @@ enum SetupSection: String, CaseIterable, Identifiable {
         case .recording: "Qué audio se graba y cuánto se guarda."
         case .ai: "Conecta tu IA para resumir. Con tu suscripción de ChatGPT o Claude no pagas API; una IA local es gratis y privada; con una clave de API pagas por uso."
         case .agents: "Conecta Claude Code, Codex, Cursor u otro agente que ejecute comandos en este Mac. Usa el CLI local: sin servidor ni claves, y el audio no sale del Mac."
-        case .components: "Lo que necesita la app para transcribir. Una vez instalado, funciona sin internet."
+        case .components: "Versión de la app y lo que necesita para transcribir. Una vez instalado, funciona sin internet."
         case .privacy: "Dónde están tus datos y qué permisos de macOS usa la app."
         }
     }
@@ -222,7 +222,7 @@ enum SetupSection: String, CaseIterable, Identifiable {
             case .transcription: "idioma calidad whisper modelo turbo máxima rápida español english auto texto definitivo bloques minutos segundos vivo"
             case .recording: "micrófono audio reunión sistema fuentes grabar teams zoom meet botón flotante espacio disco borrar audio original liberar"
             case .ai: "resumen resumir suscripción chatgpt codex plan openai gemini deepseek groq mistral openrouter claude anthropic ollama lm studio clave api key plantilla"
-            case .components: "whisper ffmpeg modelos instalar descargar homebrew voces pyannote"
+            case .components: "whisper ffmpeg modelos instalar descargar homebrew voces pyannote actualizar actualización versión nueva"
             case .agents: "agente claude codex cursor cli api mcp comandos json terminal automatizar resumen"
             case .privacy: "privacidad datos carpeta permisos micrófono pantalla local finder"
             }
@@ -409,6 +409,7 @@ struct SetupView: View {
     // MARK: Componentes
 
     @ViewBuilder private var components: some View {
+        UpdateSettingsGroup()
         summary
         if !setup.workerFound {
             notice("No se encontró el worker de transcripción en:\n\(Worker.cliPath)\n\nEjecuta ./install.sh en la carpeta del proyecto (o vuelve a ejecutarlo si moviste la carpeta).")

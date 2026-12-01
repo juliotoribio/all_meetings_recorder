@@ -93,6 +93,10 @@ struct RecorderApp: App {
         Window("All Meetings Recorder", id: "main") {
             MainView(model: model)
                 .onAppear {
+                    Updater.shared.attach(model)
+                    #if DEBUG
+                    if ProcessInfo.processInfo.environment["RJT_UPDATE_API"] != nil { return }
+                    #endif
                     model.requestMicAtLaunch()
                     FloatingRecorder.shared.attach(model)
                 }

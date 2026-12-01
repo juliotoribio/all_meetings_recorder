@@ -92,6 +92,15 @@ final class AppModel: ObservableObject {
     /// Cola serial de trabajos del transcriptor (nunca dos a la vez).
     private var jobs: [[String]] = []
     private var workerRunning = false
+    private var starting = false
+
+    /// Por qué no se puede cerrar la app para actualizarla (nil = se puede).
+    var updateBlocker: String? {
+        if isRecording || starting { return "Hay una grabación en curso." }
+        if workerRunning || !jobs.isEmpty || importing > 0 { return "Hay una transcripción en curso." }
+        if !summarizing.isEmpty { return "Se está haciendo un resumen." }
+        return nil
+    }
 
     init() {
         AppLog.write("app iniciada · micrófono: \(MicCapture.statusName)")
@@ -128,8 +137,10 @@ final class AppModel: ObservableObject {
     func toggle() {
         AppLog.write("clic en \(isRecording ? "Detener" : "Grabar")")
         if isRecording { stop() } else {
+            guard Updater.shared.phase != .installing, !starting else { return }
             message = "Iniciando…"
-            Task { await start() }
+            starting = true
+            Task { await start(); starting = false }
         }
     }
 
