@@ -16,6 +16,7 @@ from ..util import atomic_write_json, atomic_write_text, fmt_ts, read_json
 from .audio import usable_tracks
 from .echo import TrackEnvelope, envelope, is_audio_echo
 from .speakers import assign_speakers, rejoin, split_path
+from .transcribe import is_hallucination
 
 log = logging.getLogger("recorder")
 
@@ -136,7 +137,10 @@ class Merge:
                 log.info("[%s] %d voces distintas entre los participantes", s.id, n_voices)
         except Exception:  # noqa: BLE001  (si falla, queda "Participantes")
             log.warning("[%s] no se pudieron separar las voces", s.id, exc_info=True)
-        tracks = {name: rejoin(segs) for name, segs in tracks.items()}
+        # Filtro de alucinaciones también aquí (después de asignar voces, que van por
+        # posición): así `retry --from merge` limpia sesiones ya transcritas.
+        tracks = {name: rejoin([x for x in segs if not is_hallucination(x["text"], dur=x["end"] - x["start"])])
+                  for name, segs in tracks.items()}
         merged, echoes = merge_tracks(tracks, audio_echo=self._audio_echo(s))
         if echoes:
             log.info("[%s] %d segmentos de eco descartados del micrófono", s.id, echoes)

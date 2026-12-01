@@ -532,3 +532,17 @@ def test_storage_retranscribir_sin_original(tmp_path: Path):
     assert m["tracks"] == {"mixed": {"file": "audio.m4a", "first_host_time_s": 0.0}}
     assert not m["audio_purged"] and (s.path / "audio.m4a").is_file()
     assert "transcribe" in AUDIO_STEPS
+
+
+def test_alucinaciones_por_creditos_y_palabras_estiradas():
+    assert is_hallucination("Transcription by CastingWords")
+    assert is_hallucination("Thank you. Transcription by CastingWords Thank you.")
+    assert is_hallucination("Thank you.", words=[[0.0, 24.6, "Thank"], [24.6, 30.0, "you."]])
+    assert is_hallucination("Thank you.", dur=30.0)
+    # Un "Thank you" real dura menos de un segundo.
+    assert not is_hallucination("Thank you.", words=[[0.0, 0.3, "Thank"], [0.3, 0.6, "you."]])
+    assert not is_hallucination("Thank you.", dur=1.1)
+    assert not is_hallucination("Okay, got it. Thank you.", dur=5.2)
+    # Frase larga con una palabra larga (pausa a mitad): no se toca.
+    long = [[0, 0.3, "a"], [0.3, 5, "b"], [5, 5.3, "c"], [5.3, 5.6, "d"], [5.6, 6, "e"]]
+    assert not is_hallucination("a b c d e", words=long)

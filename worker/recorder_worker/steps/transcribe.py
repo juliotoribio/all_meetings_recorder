@@ -44,7 +44,15 @@ HALLUCINATIONS = [
     "[music]",
     "[blank_audio]",
     "(musica)",
+    "transcription by castingwords",
 ]
+# Créditos de subtítulos de los datos de entrenamiento: nadie los dice en una reunión.
+HALLUCINATION_MARKS = ("castingwords", "amara.org")
+# Frases cortas que Whisper inventa sobre ruido o silencio. Pueden ser reales,
+# así que sólo se quitan si aparecen "estiradas": una palabra de varios segundos.
+SUSPECT = {"thank you", "thank you very much", "thank you so much", "thanks", "you", "bye", "bye bye",
+           "byebye", "see you", "see you next time", "well be right back", "thats all", "the end"}
+MAX_WORD_S = 3.0
 
 
 def _norm(text: str) -> str:
@@ -53,12 +61,21 @@ def _norm(text: str) -> str:
     return re.sub(r"[^\w\[\]().\s]", "", t).strip(" .")
 
 
-def is_hallucination(text: str) -> bool:
+def is_hallucination(text: str, words: list | None = None, dur: float | None = None) -> bool:
     n = _norm(text)
     if not n:
         return True
     if n.startswith("[") and n.endswith("]"):  # [BLANK_AUDIO], [Música], etc.
         return True
+    if any(m in n for m in HALLUCINATION_MARKS):
+        return True
+    parts = [p.strip() for p in re.split(r"[.!?]+", n.replace("'", "")) if p.strip()]
+    if parts and all(p in SUSPECT for p in parts):
+        if words and max(float(w[1]) - float(w[0]) for w in words) > MAX_WORD_S:
+            return True
+        # Sin tiempos por palabra (frases ya cortadas por voz): duración total.
+        if dur is not None and dur > MAX_WORD_S * len(n.split()) + 2:
+            return True
     # coincidencia exacta: "Gracias por ver el informe…" es habla real
     return n in HALLUCINATIONS
 
@@ -266,7 +283,7 @@ def clean_segments(segs: list[dict], max_repeats: int = 2) -> list[dict]:
     out: list[dict] = []
     run_len = 0
     for s in segs:
-        if is_hallucination(s["text"]):
+        if is_hallucination(s["text"], s.get("words")):
             continue
         if out and _norm(out[-1]["text"]) == _norm(s["text"]):
             run_len += 1
