@@ -207,31 +207,34 @@ def test_split_by_turns_ignores_tiny_fragments():
     assert [x["text"] for x in out] == ["Vale, lo reviso mañana."]
 
 
-def test_voice_memory_recalls_named_voice(tmp_path):
+def test_nombres_de_voz_no_pasan_a_otras_reuniones(tmp_path):
+    """La misma voz exacta, ya con nombre en otra reunión, sigue siendo "Persona N" aquí."""
     import json
 
     import numpy as np
 
-    from recorder_worker.config import load_config
     from recorder_worker.session import Session
-    from recorder_worker.steps.speakers import load_profiles, recall
+    from recorder_worker.steps.speakers import assign_speakers
 
-    cfg = load_config()
-    cfg.paths.sessions = tmp_path
-    rng = np.random.default_rng(0)
-    laura, carlos = rng.normal(size=192), rng.normal(size=192)
-    old = tmp_path / "old"
+    cfg = Config(paths=Paths(home=tmp_path))
+    cfg.speakers.enabled = True
+    cfg.speakers.model = tmp_path / "m.onnx"
+    cfg.speakers.model.write_bytes(b"x")
+    a, b = np.eye(192)[0], np.eye(192)[1]
+    old = cfg.paths.sessions / "vieja"
     (old / "work").mkdir(parents=True)
-    (old / "work" / "voices.json").write_text(json.dumps({"Persona 1": laura.tolist(), "Persona 2": carlos.tolist()}))
-    (old / "manifest.json").write_text(json.dumps({"speaker_names": {"Persona 1": "Laura"}}))
-    assert set(load_profiles(cfg)) == {"Laura"}  # Persona 2 sin nombre: no se recuerda
-
-    new = tmp_path / "new"
+    (old / "work" / "voices.json").write_text(json.dumps({"Persona 1": a.tolist(), "Stephanie": b.tolist()}))
+    manifest = json.dumps({"speaker_names": {"Persona 1": "Laura"}})
+    (old / "manifest.json").write_text(manifest)
+    new = cfg.paths.sessions / "nueva"
     (new / "work").mkdir(parents=True)
     (new / "manifest.json").write_text("{}")
-    unit = lambda v: v / np.linalg.norm(v)  # noqa: E731
-    cents = {0: unit(carlos), 1: unit(laura + rng.normal(scale=0.3, size=192))}
-    assert recall(cfg, Session(new), cents) == {1: "Laura"}
+    np.savez(new / "work" / "system.000.emb.npz", idx=np.arange(4), emb=np.stack([a, b, a, b]).astype(np.float32))
+    segs = [{"start": i * 5.0, "end": i * 5.0 + 4, "text": "hola"} for i in range(4)]
+    assert assign_speakers(cfg, Session(new), {"system.000": segs}) == 2
+    assert [x["speaker"] for x in segs] == ["Persona 1", "Persona 2", "Persona 1", "Persona 2"]
+    assert set(json.loads((new / "work" / "voices.json").read_text())) == {"Persona 1", "Persona 2"}
+    assert (old / "manifest.json").read_text() == manifest
 
 
 def test_pick_model_by_quality(tmp_path):

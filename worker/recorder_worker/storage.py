@@ -4,7 +4,7 @@ Al grabar se guardan los bloques en crudo (chunks/, ~1,2 GB por hora) y el
 proceso crea copias a 16 kHz y trozos en work/. Terminada la sesión, para
 leer, escuchar, buscar y resumir sólo hace falta la transcripción, el
 resumen, playback.m4a (audio comprimido) y los JSON pequeños de work/
-(entre ellos voices.json, que recuerda las voces entre reuniones).
+(entre ellos voices.json, la huella de cada voz de esa reunión).
 
 Política (la elige la app en <home>/storage.json, clave "keep_audio"):
   delete  borrar el audio original al terminar (por defecto)

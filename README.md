@@ -1,6 +1,6 @@
 # All Meetings Recorder
 
-Grabadora de reuniones para macOS. Graba el audio de **Teams, Zoom o Meet** junto con tu micrófono y lo transcribe **en tu propio Mac** con Whisper. También separa las voces (Persona 1, Persona 2…), detecta cuándo hablan dos a la vez y **recuerda las voces**: cuando le pones nombre a alguien, en las reuniones siguientes aparece ya con su nombre.
+Grabadora de reuniones para macOS. Graba el audio de **Teams, Zoom o Meet** junto con tu micrófono y lo transcribe **en tu propio Mac** con Whisper. También separa las voces (Persona 1, Persona 2…) y detecta cuándo hablan dos a la vez. Los nombres que pones a las voces valen solo para esa reunión.
 
 - **Privado:** el audio nunca sale del Mac. No hace falta internet ni cuentas.
 - **Gratis:** no usa APIs de pago. El resumen con IA es opcional y sólo se hace si lo pides.

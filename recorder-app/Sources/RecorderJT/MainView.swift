@@ -1510,7 +1510,7 @@ struct SpeakerName: View {
                     .background(T.field, in: RoundedRectangle(cornerRadius: 10))
                     .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(T.border, lineWidth: 1))
                     .onSubmit { save() }
-                Text("Se cambia en toda esta grabación.").font(.system(size: 12)).foregroundStyle(T.muted)
+                Text("Solo cambia en esta grabación.").font(.system(size: 12)).foregroundStyle(T.muted)
                 HStack(spacing: 8) {
                     if session.speakerNames[raw] != nil {
                         PillButton(title: "Quitar nombre", height: 32) { draft = ""; save() }

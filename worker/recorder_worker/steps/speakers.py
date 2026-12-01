@@ -11,16 +11,14 @@
    (agrupamiento jerárquico por similitud), de modo que la misma voz conserva
    su número toda la reunión.
 3. Frases muy cortas (sin huella fiable) heredan la voz de la frase vecina.
-4. Memoria de voces: la huella media de cada voz se guarda (work/voices.json).
-   Cuando el usuario le pone nombre, en las reuniones siguientes esa voz se
-   reconoce y aparece ya con su nombre.
+4. Los nombres que pone el usuario valen sólo para esa reunión (manifest.json).
+   La huella media de cada voz se guarda en work/voices.json y no se compara
+   con la de otras reuniones.
 """
 
 from __future__ import annotations
 
-import json
 import logging
-import re
 import wave
 from pathlib import Path
 
@@ -357,16 +355,7 @@ def assign_speakers(cfg: Config, s: Session, tracks: dict[str, list[dict]]) -> i
     cents = {lab: _unit(x[labels == lab].mean(axis=0)) for lab in ordered}
     label = {lab: f"Persona {k + 1}" if n_speakers > 1 else "Participantes" for k, lab in enumerate(ordered)}
 
-    # Voces ya conocidas de otras reuniones: aparecen con su nombre, salvo que
-    # el usuario ya haya nombrado esa voz en ESTA sesión.
-    if cfg.speakers.remember:
-        try:
-            own = s.manifest().get("speaker_names") or {}
-            free = [lab for lab in ordered if not own.get(label[lab])]
-            for lab, nm in recall(cfg, s, {lab: cents[lab] for lab in free}).items():
-                label[lab] = nm
-        except Exception:  # noqa: BLE001
-            log.warning("[%s] no se pudo consultar la memoria de voces", s.id, exc_info=True)
+    # Los nombres son de cada reunión: nunca se copian a otras por parecido de voz.
     try:
         atomic_write_json(s.work / "voices.json",
                           {label[lab]: [round(float(v), 5) for v in cents[lab]] for lab in ordered})
@@ -402,56 +391,8 @@ def assign_speakers(cfg: Config, s: Session, tracks: dict[str, list[dict]]) -> i
     return n_speakers
 
 
-# ---------------------------------------------------------------- memoria de voces
-
-GENERIC = re.compile(r"^(Persona \d+|Participantes|Yo|Sala)$")
-
-
 def _unit(v: np.ndarray) -> np.ndarray:
     return v / (np.linalg.norm(v) + 1e-9)
-
-
-def load_profiles(cfg: Config, exclude: str | None = None) -> dict[str, np.ndarray]:
-    """Huella media de cada voz con nombre, sacada de todas las sesiones."""
-    acc: dict[str, list[np.ndarray]] = {}
-    root = cfg.paths.sessions
-    if not root.is_dir():
-        return {}
-    for d in root.iterdir():
-        f = d / "work" / "voices.json"
-        if d.name == exclude or not f.is_file():
-            continue
-        try:
-            voices = json.loads(f.read_text())
-            names = (read_json(d / "manifest.json").get("speaker_names") or {}) if (d / "manifest.json").is_file() else {}
-        except Exception:  # noqa: BLE001
-            continue
-        for lab, emb in voices.items():
-            name = (names.get(lab, lab) or "").strip()
-            if not name or GENERIC.match(name):
-                continue
-            acc.setdefault(name, []).append(_unit(np.asarray(emb, dtype=np.float32)))
-    return {n: _unit(np.mean(v, axis=0)) for n, v in acc.items()}
-
-
-def recall(cfg: Config, s: Session, cents: dict) -> dict:
-    """Empareja las voces de esta sesión con voces conocidas (una a una)."""
-    profiles = load_profiles(cfg, exclude=s.id)
-    if not profiles or not cents:
-        return {}
-    pairs = sorted(((float(c @ p), lab, name) for lab, c in cents.items() for name, p in profiles.items()),
-                   reverse=True)
-    out: dict = {}
-    used: set[str] = set()
-    for sim, lab, name in pairs:
-        if sim < cfg.speakers.recall_threshold:
-            break
-        if lab in out or name in used:
-            continue
-        out[lab] = name
-        used.add(name)
-        log.info("[%s] voz reconocida: %s (similitud %.2f)", s.id, name, sim)
-    return out
 
 
 def rejoin(segs: list[dict]) -> list[dict]:

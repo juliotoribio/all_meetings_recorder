@@ -74,9 +74,6 @@ class SpeakersConfig:
     min_share: float = 0.03  # voces con menos del 3 % del tiempo se reasignan
     # pyannote: dónde cambia la persona (también dentro de una frase) y cuándo hablan a la vez
     segmentation: Path = MODELS_DIR / "pyannote-segmentation-3.0.onnx"
-    # recordar voces con nombre entre reuniones (similitud coseno mínima)
-    remember: bool = True
-    recall_threshold: float = 0.6
 
 
 @dataclass
