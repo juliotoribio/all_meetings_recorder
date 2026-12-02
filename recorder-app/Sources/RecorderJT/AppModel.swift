@@ -14,7 +14,9 @@ enum ChunkPolicy {
         let v = UserDefaults.standard.double(forKey: "chunkSeconds")
         return v >= 10 ? v : 120
     }
-    static let maxExtra: TimeInterval = 45       // espera máxima extra buscando un silencio
+    /// Espera máxima extra buscando un silencio para no cortar una frase: un 20 % del
+    /// tramo (30 s → 6 s, 2 min → 24 s). Con 45 s fijos, «30 s» acababa siendo 75 s.
+    static var maxExtra: TimeInterval { target * 0.2 }
     static let quietLevel: Float = 0.02          // nivel considerado silencio
     static let quietNeeded: TimeInterval = 0.5   // silencio continuo necesario para cortar
 }

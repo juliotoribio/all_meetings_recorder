@@ -374,7 +374,7 @@ struct SetupView: View {
             }
         }
         SettingsGroup(title: "Mientras grabas",
-                      footer: "El texto en vivo aparece al instante; el definitivo (Whisper, con las voces separadas) lo sustituye por tramos. Al detener solo queda el último tramo.") {
+                      footer: "Se guarda al elegirlo. Si estás grabando, se aplica desde el próximo tramo. Cada tramo puede alargarse un poco para no cortar una frase. El texto en vivo aparece al instante; el definitivo (Whisper, con las voces separadas) lo sustituye por tramos.") {
             SettingsRow(title: "Texto definitivo cada",
                         detail: "Más seguido = lo ves antes, pero el Mac trabaja más durante la reunión y las voces se separan un poco peor.") {
                 CompactChoice(options: [("30", "30 s"), ("60", "1 min"), ("120", "2 min")],
