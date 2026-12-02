@@ -548,25 +548,56 @@ struct CompactChoice: View {
     let options: [(String, String)]
     let value: String
     let set: (String) -> Void
+    /// Confirma que el cambio quedó guardado (se guarda al elegir; no hace falta botón).
+    @State private var saved = Self.snapshotSaved
+    @State private var hideTask: Task<Void, Never>?
 
     var body: some View {
-        HStack(spacing: 0) {
-            ForEach(options, id: \.0) { code, title in
-                let sel = code == value
-                Button { set(code) } label: {
-                    Text(title).font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(sel ? T.ink : T.muted2)
-                        .padding(.horizontal, 12).frame(minWidth: 64).frame(height: 24)
-                        .background(sel ? T.accent : .clear, in: RoundedRectangle(cornerRadius: 6))
-                        .contentShape(RoundedRectangle(cornerRadius: 6))
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(sel ? [.isButton, .isSelected] : .isButton)
+        HStack(spacing: 10) {
+            if saved {
+                Label("Guardado", systemImage: "checkmark")
+                    .font(.system(size: 11.5, weight: .medium)).foregroundStyle(T.accent)
+                    .transition(.opacity)
             }
+            HStack(spacing: 0) {
+                ForEach(options, id: \.0) { code, title in
+                    let sel = code == value
+                    Button { choose(code) } label: {
+                        Text(title).font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(sel ? T.ink : T.muted2)
+                            .padding(.horizontal, 12).frame(minWidth: 64).frame(height: 24)
+                            .background(sel ? T.accent : .clear, in: RoundedRectangle(cornerRadius: 6))
+                            .contentShape(RoundedRectangle(cornerRadius: 6))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(sel ? [.isButton, .isSelected] : .isButton)
+                }
+            }
+            .padding(2)
+            .background(Color(hex: 0x111111), in: RoundedRectangle(cornerRadius: 9))
+            .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(T.field, lineWidth: 1))
         }
-        .padding(2)
-        .background(Color(hex: 0x111111), in: RoundedRectangle(cornerRadius: 9))
-        .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(T.field, lineWidth: 1))
+        .animation(.easeOut(duration: 0.2), value: saved)
+    }
+
+    private func choose(_ code: String) {
+        guard code != value else { return }
+        set(code)
+        saved = true
+        AccessibilityNotification.Announcement("Guardado").post()
+        hideTask?.cancel()
+        hideTask = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(2.5))
+            if !Task.isCancelled { saved = false }
+        }
+    }
+
+    private static var snapshotSaved: Bool {
+        #if DEBUG   // diagnóstico del diseño: muestra la confirmación en la captura
+        return ProcessInfo.processInfo.environment["RJT_SNAPSHOT_SAVED"] != nil
+        #else
+        return false
+        #endif
     }
 }
 
