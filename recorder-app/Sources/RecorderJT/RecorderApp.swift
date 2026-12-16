@@ -312,6 +312,8 @@ struct SessionRow: View {
             }
         case .failed:
             Button("Reintentar") { model.retry(session) }.controlSize(.small)
+        case .empty:
+            Text("Sin audio").font(.caption).foregroundStyle(.secondary)
         }
     }
 }

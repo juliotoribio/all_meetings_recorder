@@ -433,7 +433,7 @@ final class AppModel: ObservableObject {
             let tracks = (SessionStore.manifest(dir)?["tracks"] as? [String: Any]) ?? [:]
             AppLog.write("detenido · \(chunkIndex + 1) bloque(s) · \(tracks.count) pistas con audio")
             if tracks.isEmpty {
-                SessionStore.update(dir, ["status": "empty", "pipeline": "failed", "pipeline_error": "no se capturó audio"])
+                SessionStore.update(dir, ["status": "empty", "pipeline": "empty", "pipeline_error": "No se llegó a capturar sonido."])
                 message = "No se capturó audio."
             } else {
                 SessionStore.update(dir, ["status": "recorded", "ended_at": ISO8601DateFormatter().string(from: Date())])
@@ -539,7 +539,7 @@ final class AppModel: ObservableObject {
                 }
             }
             SessionStore.update(s.dir, tracks.isEmpty
-                ? ["status": "empty", "pipeline": "failed", "pipeline_error": "grabación interrumpida sin audio"]
+                ? ["status": "empty", "pipeline": "empty", "pipeline_error": "La grabación se interrumpió antes de capturar sonido."]
                 : ["status": "recovered", "tracks": tracks])
             recovered = recovered || !tracks.isEmpty
             AppLog.write("sesión interrumpida recuperada: \(s.id) (\(tracks.count) pistas)")

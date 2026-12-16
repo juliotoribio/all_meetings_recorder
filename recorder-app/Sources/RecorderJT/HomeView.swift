@@ -227,6 +227,7 @@ struct RecentRow: View {
         case .recording: return "Grabando…"
         case .processing: return "Transcribiendo…"
         case .failed: return "\(dayGroup(session.date)), \(esTime(session.date)) · Error"
+        case .empty: return "\(dayGroup(session.date)), \(esTime(session.date)) · Sin audio"
         case .ready: return "\(dayGroup(session.date)), \(esTime(session.date)) · \(session.origin)"
         }
     }

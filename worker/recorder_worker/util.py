@@ -19,6 +19,10 @@ class PermanentError(StepError):
     """Error que no se arregla reintentando (requiere intervención)."""
 
 
+class NoAudio(PermanentError):
+    """La grabación no tiene sonido. No es un fallo: no hay nada que transcribir."""
+
+
 def atomic_write_text(path: Path, text: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")

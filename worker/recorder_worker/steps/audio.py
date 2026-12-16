@@ -7,7 +7,7 @@ import re
 
 from ..config import Config
 from ..session import Session
-from ..util import PermanentError, atomic_write_json, ffprobe_duration, read_json, run
+from ..util import NoAudio, PermanentError, atomic_write_json, ffprobe_duration, read_json, run
 
 log = logging.getLogger("recorder")
 
@@ -51,8 +51,20 @@ class Validate:
         s.work.mkdir(exist_ok=True)
         if not any(r["usable"] for r in result.values()) and not s.is_recording:
             atomic_write_json(s.work / "validate.failed.json", result)
-            raise PermanentError(f"ninguna pista utilizable: {result}")
+            raise NoAudio(no_audio_message(s, result))
         atomic_write_json(s.validate_json, result)
+
+
+def no_audio_message(s: Session, result: dict[str, dict]) -> str:
+    """Explicación para el usuario de por qué no hay nada que transcribir."""
+    if s.manifest().get("source") == "import":
+        return "El archivo no tiene sonido."
+    if result and all(r.get("reason") == "demasiado corta" for r in result.values()):
+        return "La grabación duró menos de un segundo."
+    has_mic = any(name.split(".")[0] in ("mic", "mixed") for name in result)
+    if not has_mic:
+        return "El micrófono estaba apagado y la reunión no sonó."
+    return "No se oyó a nadie en esta grabación."
 
 
 def usable_tracks(s: Session):

@@ -3,6 +3,8 @@ import Foundation
 
 enum SessionState: Equatable {
     case recording, processing, ready, failed(String)
+    /// Se grabó pero no había sonido: no es un error, no hay nada que transcribir.
+    case empty(String)
 }
 
 struct SessionInfo: Identifiable, Equatable {
@@ -53,6 +55,7 @@ struct SessionInfo: Identifiable, Equatable {
         case .processing: return "Transcribiendo… · \(d)"
         case .ready: return d + dur
         case let .failed(err): return "Error: \(err)"
+        case .empty: return "Sin audio · \(d)"
         }
     }
 
@@ -112,6 +115,8 @@ enum SessionStore {
                 } else if (m["pipeline"] as? String) == "done" ||
                             (fm.fileExists(atPath: dir.appendingPathComponent("transcript.txt").path) && m["pipeline"] == nil && status != "recorded" && status != "recovered") {
                     state = .ready
+                } else if let why = noAudioReason(m) {
+                    state = .empty(why)
                 } else if (m["pipeline"] as? String) == "failed" {
                     state = .failed((m["pipeline_error"] as? String) ?? "error")
                 } else {
@@ -146,6 +151,22 @@ enum SessionStore {
                 }
                 return info
             }
+    }
+
+    /// Explicación si la grabación no tenía sonido (también para las marcadas como
+    /// error por versiones anteriores, que guardaban el detalle técnico).
+    static func noAudioReason(_ m: [String: Any]) -> String? {
+        let pipeline = m["pipeline"] as? String, err = (m["pipeline_error"] as? String) ?? ""
+        if pipeline == "empty" { return err.isEmpty ? "No había sonido." : err }
+        guard pipeline == "failed" else { return nil }
+        if m["status"] as? String == "empty" { return "No se llegó a capturar sonido." }
+        guard err.hasPrefix("ninguna pista utilizable") else { return nil }
+        if err.contains("demasiado corta"), !err.contains("silencio") { return "La grabación duró menos de un segundo." }
+        let tracks = (m["tracks"] as? [String: Any]) ?? [:]
+        if !tracks.keys.contains(where: { $0.hasPrefix("mic") || $0.hasPrefix("mixed") }) {
+            return "El micrófono estaba apagado y la reunión no sonó."
+        }
+        return "No se oyó a nadie en esta grabación."
     }
 
     static func newSessionDir(title: String) throws -> URL {

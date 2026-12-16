@@ -91,16 +91,33 @@ def test_resume_after_crash_does_not_redo_work(env, monkeypatch):
     assert s.segments("mic").stat().st_mtime == seg_mtime
 
 
-def test_silent_session_fails_permanently(env):
+def _silence(path, seconds=5):
+    import subprocess
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "anullsrc=r=16000:cl=mono",
+                    "-t", str(seconds), str(path)], check=True)
+
+
+def test_silent_session_is_empty_not_failed(env):
+    """Sin sonido no es un error: se marca «sin audio» con una explicación legible."""
     cfg, q, s = env
     for name in ("mic.wav", "system.wav"):
-        import subprocess
-        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "anullsrc=r=16000:cl=mono",
-                        "-t", "5", str(s.path / name)], check=True)
+        _silence(s.path / name)
     pipeline.discover(cfg, q)
-    assert not pipeline.process_job(cfg, q, s.id)
-    assert q.get(s.id)["status"] == "failed"
-    assert "ninguna pista" in q.get(s.id)["last_error"]
+    assert pipeline.process_job(cfg, q, s.id)
+    m = s.manifest()
+    assert q.get(s.id)["status"] == "done"
+    assert m["pipeline"] == "empty"
+    assert m["pipeline_error"] == "No se oyó a nadie en esta grabación."
+
+
+def test_silent_session_mic_off_explains_it(env):
+    cfg, q, s = env
+    _silence(s.path / "system.wav")
+    tracks = {k: v for k, v in s.manifest()["tracks"].items() if not k.startswith("mic")}
+    s.update_manifest(tracks=tracks)
+    pipeline.discover(cfg, q)
+    assert pipeline.process_job(cfg, q, s.id)
+    assert s.manifest()["pipeline_error"] == "El micrófono estaba apagado y la reunión no sonó."
 
 
 @pytest.mark.slow

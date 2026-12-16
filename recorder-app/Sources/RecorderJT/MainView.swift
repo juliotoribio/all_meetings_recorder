@@ -261,6 +261,8 @@ struct MainView: View {
                 RecordingView(model: model, session: s)
             case .failed(let err):
                 ErrorView(model: model, session: s, error: err)
+            case .empty(let why):
+                NoAudioView(model: model, session: s, reason: why)
             case .processing where !s.hasTranscript:
                 ProcessingView(session: s)
             default:
@@ -879,6 +881,7 @@ struct HistoryRow: View {
         case .recording: return "Grabando…"
         case .processing: return "Transcribiendo…"
         case .failed: return t + " · Error"
+        case .empty: return t + " · Sin audio"
         case .ready:
             let src = session.isUpload ? "Audio subido" : durationText(session.duration)
             return src.isEmpty ? t : "\(t) · \(src)"
@@ -1543,6 +1546,11 @@ struct RecordingView: View {
     @ObservedObject var model: AppModel
     let session: SessionInfo?
 
+    private var blockText: String {
+        let s = Int(ChunkPolicy.target)
+        return s < 60 ? "\(s) s" : "\(s / 60) min"
+    }
+
     var body: some View {
         ScrollView {
             VStack(spacing: 16) {
@@ -1563,6 +1571,14 @@ struct RecordingView: View {
                 }
                 .padding(.top, 48).padding(.horizontal, 24).padding(.bottom, 16)
 
+                if !model.micOn {
+                    SourceOffNotice(text: "Tu micrófono está apagado: tu voz no se está grabando.",
+                                    button: "Encender micrófono") { model.setMic(true) }
+                } else if !model.systemOn {
+                    SourceOffNotice(text: "El audio de la reunión está apagado: no se graba a los demás.",
+                                    button: "Encenderlo") { model.setSystem(true) }
+                }
+
                 VStack(spacing: 20) {
                     let anyOn = model.micOn || model.systemOn
                     HStack(alignment: .center, spacing: 3) {
@@ -1577,8 +1593,8 @@ struct RecordingView: View {
                     .animation(.linear(duration: 0.2), value: model.levelHistory)
                     HStack(spacing: 12) {
                         Text(model.liveLines.isEmpty && !model.liveAvailable
-                             ? "Se transcribe por bloques de ~2 min mientras grabas; al detener, el texto queda listo en segundos."
-                             : "Ves el texto al instante; cada ~2 min se reemplaza por la transcripción precisa.")
+                             ? "Se transcribe por bloques de ~\(blockText) mientras grabas; al detener, el texto queda listo en segundos."
+                             : "Ves el texto al instante; cada ~\(blockText) se reemplaza por la transcripción precisa.")
                             .font(.system(size: 13.5)).foregroundStyle(T.muted2)
                             .fixedSize(horizontal: false, vertical: true)
                         Spacer()
@@ -1719,6 +1735,65 @@ struct ErrorView: View {
                     }
                 }
                 .frame(maxWidth: 520)
+            }
+            .padding(.horizontal, 24).padding(.vertical, 56)
+            .frame(maxWidth: .infinity)
+        }
+    }
+}
+
+/// Aviso visible mientras se graba con una fuente apagada.
+struct SourceOffNotice: View {
+    let text: String
+    let button: String
+    let action: () -> Void
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(T.rec)
+            Text(text).font(.system(size: 14)).foregroundStyle(T.text)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 8)
+            PillButton(title: button) { action() }
+        }
+        .padding(.horizontal, 18).padding(.vertical, 12)
+        .background(T.errBg, in: RoundedRectangle(cornerRadius: 14))
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Grabación sin sonido: no es un error, solo se explica qué pasó.
+struct NoAudioView: View {
+    @ObservedObject var model: AppModel
+    let session: SessionInfo
+    let reason: String
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 28) {
+                HStack(spacing: 8) {
+                    Image(systemName: "speaker.slash").font(.system(size: 11))
+                    Text("SIN AUDIO").font(.system(size: 12.5, weight: .medium)).tracking(0.5)
+                }
+                .foregroundStyle(T.muted)
+                .padding(.horizontal, 14).frame(height: 30)
+                .overlay(Capsule().strokeBorder(T.field, lineWidth: 1))
+
+                Text(session.title).font(T.display(session.title.count > 22 ? 44 : 64)).tracking(-1.2)
+                    .multilineTextAlignment(.center)
+                StatRow(items: stats(session))
+                VStack(spacing: 8) {
+                    Text("No había audio, así que no hay nada que transcribir.")
+                        .font(.system(size: 15)).foregroundStyle(T.text2)
+                    Text(reason).font(.system(size: 15)).foregroundStyle(T.muted2)
+                    if reason.contains("micrófono") {
+                        Text("Para la próxima, enciende el micrófono antes de grabar.")
+                            .font(.system(size: 13)).foregroundStyle(T.muted)
+                    }
+                }
+                .multilineTextAlignment(.center).frame(maxWidth: 440)
+                PillButton(title: "Eliminar grabación", height: 40) { model.delete(session) }
+                    .help("La manda a la Papelera")
             }
             .padding(.horizontal, 24).padding(.vertical, 56)
             .frame(maxWidth: .infinity)

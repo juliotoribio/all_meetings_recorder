@@ -20,7 +20,7 @@ from .steps.playback import Playback
 from .steps.speakers import Speakers
 from .steps.summarize import Summarize
 from .steps.transcribe import Transcribe
-from .util import PermanentError, StepError, read_json
+from .util import NoAudio, PermanentError, StepError, read_json
 
 log = logging.getLogger("recorder")
 
@@ -118,6 +118,11 @@ def process_job(cfg: Config, q: Queue, session_id: str) -> bool:
     s = Session(Path(job["path"]))
     try:
         run_steps(s, cfg, on_step=lambda name: q.running(session_id, name))
+    except NoAudio as e:
+        log.info("[%s] sin audio: %s", session_id, e)
+        q.done(session_id)
+        _mark(s, "empty", str(e))
+        return True
     except PermanentError as e:
         log.error("[%s] fallo permanente: %s", session_id, e)
         q.fail(session_id, str(e))
