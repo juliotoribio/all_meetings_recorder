@@ -106,7 +106,20 @@ final class AppModel: ObservableObject {
 
     init() {
         AppLog.write("app iniciada · micrófono: \(MicCapture.statusName)")
-        recoverInterrupted()
+        let demoLive = ProcessInfo.processInfo.environment["RJT_HOME"] != nil
+            && ProcessInfo.processInfo.environment["RJT_DEMO_LIVE"] != nil
+        #if DEBUG
+        // Captura del texto en vivo sin grabar de verdad (sólo con datos de demostración).
+        if demoLive {
+            isRecording = true; elapsed = 95
+            liveLines = [
+                LiveLine(id: "d1", speaker: "Participantes", start: 62, text: "Entonces dejamos la entrega para el jueves y avisamos al equipo de diseño.", final: true),
+                LiveLine(id: "d2", speaker: "Yo", start: 71, text: "Perfecto, yo preparo el resumen y lo mando hoy mismo.", final: true),
+                LiveLine(id: "d3", speaker: "Participantes", start: 88, text: "Y una cosa más sobre el presupuesto del", final: false),
+            ]
+        }
+        #endif
+        if !demoLive { recoverInterrupted() }
         // Prueba automática (sólo con datos de demostración en RJT_HOME):
         // RJT_TEST_RECORD=<segundos> graba, guarda RJT_SNAPSHOT al final y se detiene.
         let env = ProcessInfo.processInfo.environment

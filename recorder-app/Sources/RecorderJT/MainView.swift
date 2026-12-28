@@ -26,6 +26,8 @@ enum T {
     static let errText = Color(hex: 0xFF8A65)
     static let errBorder = Color(hex: 0x5A2A1C)
     static let rec = Color(hex: 0xFF5A4A)
+    /// Texto provisional (dictado del Mac), aún sin revisar por Whisper.
+    static let live = Color(hex: 0xE9B44C)
 
     /// Títulos grandes (el diseño usa Inter Tight Light; aquí la fuente del sistema en ligera).
     static func display(_ size: CGFloat) -> Font { .system(size: size, weight: .light) }
@@ -1594,7 +1596,7 @@ struct RecordingView: View {
                     HStack(spacing: 12) {
                         Text(model.liveLines.isEmpty && !model.liveAvailable
                              ? "Se transcribe por bloques de ~\(blockText) mientras grabas; al detener, el texto queda listo en segundos."
-                             : "Ves el texto al instante; cada ~\(blockText) se reemplaza por la transcripción precisa.")
+                             : "Ves el texto al instante en ámbar; cada ~\(blockText) se revisa y pasa a blanco.")
                             .font(.system(size: 13.5)).foregroundStyle(T.muted2)
                             .fixedSize(horizontal: false, vertical: true)
                         Spacer()
@@ -1614,60 +1616,80 @@ struct RecordingView: View {
 
 /// Durante la grabación: el texto de Whisper de los bloques ya procesados y,
 /// debajo, el texto en vivo (Apple, en el Mac) de lo que Whisper aún no cubre.
+/// Texto mientras se graba, en una sola lista por orden de tiempo: lo que ya
+/// revisó Whisper en blanco y, a continuación, lo que escribe al instante el
+/// dictado del Mac en ámbar. Cada tramo revisado sustituye en su sitio al provisional.
 struct LiveText: View {
     @ObservedObject var model: AppModel
     let session: SessionInfo?
+
+    private var blockText: String {
+        let s = Int(ChunkPolicy.target)
+        return s < 60 ? "\(s) s" : "\(s / 60) min"
+    }
 
     var body: some View {
         let whisper = session.map { s in s.hasTranscript ? model.transcriptLines(s) : [] } ?? []
         let live = model.pendingLive(session)
         VStack(alignment: .leading, spacing: 14) {
-            HStack {
+            HStack(spacing: 14) {
                 Text("Lo que va").font(.system(size: 12)).foregroundStyle(T.muted)
+                legend(T.text2, "Revisado")
+                if !live.isEmpty || model.liveAvailable { legend(T.live, "Provisional") }
                 Spacer()
                 if let session, session.hasTranscript {
-                    PillButton(title: model.copiedID == session.id ? "Copiado" : "Copiar lo que va", icon: "doc.on.doc") {
+                    PillButton(title: model.copiedID == session.id ? "Copiado" : "Copiar lo revisado", icon: "doc.on.doc") {
                         model.copy(session)
                     }
                 }
             }
             ForEach(whisper.suffix(30)) { line in
-                HStack(alignment: .top, spacing: 16) {
-                    Text(line.time).font(.system(size: 12).monospacedDigit()).foregroundStyle(T.muted)
-                        .frame(width: 70, alignment: .leading)
-                    VStack(alignment: .leading, spacing: 6) {
-                        if let session {
-                            SpeakerName(raw: line.speaker, session: session, model: model)
-                        }
-                        transcriptText(line.text).font(.system(size: 15)).foregroundStyle(T.text2)
-                            .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                row(time: line.time, color: T.text2) {
+                    if let session {
+                        SpeakerName(raw: line.speaker, session: session, model: model)
                     }
+                    transcriptText(line.text).font(.system(size: 15)).foregroundStyle(T.text2)
+                        .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                 }
+                .transition(.opacity)
+            }
+            ForEach(live.suffix(30)) { line in
+                row(time: hms(line.start), color: T.live) {
+                    Text(line.speaker).font(.system(size: 12.5)).foregroundStyle(T.muted)
+                    Text(line.text).font(.system(size: 15))
+                        .foregroundStyle(T.live.opacity(line.final ? 1 : 0.6))
+                        .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                }
+                .transition(.opacity)
+                .accessibilityLabel("Provisional. \(line.speaker): \(line.text)")
             }
             if !live.isEmpty {
-                HStack(spacing: 6) {
-                    Circle().fill(T.rec).frame(width: 6, height: 6)
-                    Text("En vivo · provisional, se reemplaza por el texto preciso cada ~2 min")
-                        .font(.system(size: 11.5)).foregroundStyle(T.muted)
-                }
-                .padding(.top, whisper.isEmpty ? 0 : 6)
-                ForEach(live.suffix(30)) { line in
-                    HStack(alignment: .top, spacing: 16) {
-                        Text(hms(line.start)).font(.system(size: 12).monospacedDigit()).foregroundStyle(T.muted)
-                            .frame(width: 70, alignment: .leading)
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text(line.speaker).font(.system(size: 12.5)).foregroundStyle(T.muted)
-                            Text(line.text).font(.system(size: 15))
-                                .foregroundStyle(line.final ? T.text2.opacity(0.8) : T.muted)
-                                .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
-                        }
-                    }
-                }
+                Text("El texto provisional lo escribe el dictado del Mac y se revisa cada ~\(blockText). Los nombres de cada voz llegan con la revisión.")
+                    .font(.system(size: 11.5)).foregroundStyle(T.muted)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
+        .animation(.easeInOut(duration: 0.35), value: whisper.count)
         .padding(24)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(T.panel, in: RoundedRectangle(cornerRadius: 16))
+    }
+
+    private func legend(_ color: Color, _ label: String) -> some View {
+        HStack(spacing: 5) {
+            Circle().fill(color).frame(width: 7, height: 7)
+            Text(label).font(.system(size: 11.5)).foregroundStyle(T.muted2)
+        }
+    }
+
+    private func row<Content: View>(time: String, color: Color, @ViewBuilder _ content: () -> Content) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Text(time).font(.system(size: 12).monospacedDigit()).foregroundStyle(T.muted)
+                .frame(width: 62, alignment: .leading)
+            RoundedRectangle(cornerRadius: 1).fill(color.opacity(0.7)).frame(width: 2)
+            VStack(alignment: .leading, spacing: 6, content: content)
+        }
+        .fixedSize(horizontal: false, vertical: true)
     }
 }
 
